@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1b5e20">
+<title>Namaz Vakitleri</title>
+<link rel="manifest" href="manifest.json">
+<style>
+:root{--g:#1b5e20;--bg:#f4f7f4;--c:#fff;--t:#222}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--t)}
+header{background:var(--g);color:#fff;padding:16px;text-align:center}
+header h1{margin:0 0 10px;font-size:22px}
+#secici{width:100%;padding:10px;font-size:15px;border-radius:8px;border:0}
+main{padding:16px;max-width:520px;margin:auto}
+.kart{background:var(--c);border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px #0002}
+.vurgu{border:2px solid var(--g)}
+button{background:var(--g);color:#fff;border:0;border-radius:8px;padding:10px 14px;font-size:15px;margin:4px 4px 4px 0;cursor:pointer}
+button.ikincil{background:#e0e0e0;color:#222}
+button.tehlike{background:#b00020}
+select{width:100%;padding:10px;font-size:15px;margin:6px 0;border-radius:8px;border:1px solid #ccc}
+.satir{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #eee}
+.satir:last-child{border-bottom:0}
+.baslik{font-weight:bold;color:var(--g);margin-bottom:6px}
+.durum{color:#b00020;font-size:14px;margin-top:8px;min-height:18px}
+footer{text-align:center;font-size:12px;color:#777;padding:20px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Namaz Vakitleri</h1>
+  <select id="secici"></select>
+</header>
+
+<main>
+  <div class="kart">
+    <div id="sonraki" style="font-weight:bold;font-size:17px;margin-bottom:10px"></div>
+    <button id="ekle" class="ikincil">+ Konum ekle</button>
+    <button id="yenile" class="ikincil">Yenile</button>
+    <button id="sil" class="tehlike">Konumu sil</button>
+
+    <div id="ayarlar" hidden>
+      <select id="sehir"><option value="">İl seçin</option></select>
+      <select id="ilce"><option value="">İlçe seçin</option></select>
+      <button id="kaydet">Kaydet</button>
+      <button id="vazgec" class="ikincil">Vazgeç</button>
+    </div>
+    <div id="durum" class="durum"></div>
+  </div>
+
+  <div id="liste"></div>
+</main>
+
+<footer id="surum"></footer>
+
+<script>
+const VERSION = "1.1.0";
+const BUILD = 2;
+const API = "https://ezanvakti.emushaf.net/";
+const ULKE = "2";
+const VAKITLER = [["Imsak","İmsak"],["Gunes","Güneş"],["Ogle","Öğle"],["Ikindi","İkindi"],["Aksam","Akşam"],["Yatsi","Yatsı"]];
+const KONUM_KEY = "konumlar";
+const AKTIF_KEY = "aktif";
+
+const $ = id => document.getElementById(id);
+const alan = (o, a, b) => o[a] ?? o[b];
+const oku = k => JSON.parse(localStorage.getItem(k) || "null");
+const durum = m => $("durum").textContent = m;
+
+const gunTarihi = g => {
+  const [d, m, y] = alan(g, "MiladiTarihKisa", "Miladi").split(".").map(Number);
+  return new Date(y, m - 1, d);
+};
+const bugun = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
+const gunEkle = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+
+// Kayıtlı konumlar: [{ilceId, konum}]
+let konumlar = oku(KONUM_KEY) || [];
+let gunlerSon = null;
+
+// Eski tek-konum kaydını yeni listeye taşı
+(function gecis() {
+  const eski = oku("ayar");
+  if (eski && !konumlar.length) {
+    konumlar = [{ ilceId: eski.ilceId, konum: eski.konum }];
+    localStorage.setItem(KONUM_KEY, JSON.stringify(konumlar));
+  }
+  localStorage.removeItem("ayar");
+})();
+
+function konumlariKaydet() {
+  localStorage.setItem(KONUM_KEY, JSON.stringify(konumlar));
+}
+
+// Önbellek taze mi? Bugün listede olmalı ve son veri en az 7 gün ileriyi kapsamalı.
+function taze(gunler) {
+  if (!gunler?.length) return false;
+  const t = gunler.map(gunTarihi);
+  const b = bugun();
+  return t.some(x => +x === +b) && Math.max(...t) >= +gunEkle(b, 7);
+}
+
+async function json(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+
+// Her ilçenin vakitleri ayrı önbelleklenir. Taze ise internete çıkılmaz.
+async function vakitGetir(ilceId, zorla) {
+  const k = "vakit_" + ilceId;
+  const kayit = oku(k);
+  if (!zorla && kayit && taze(kayit.gunler)) return { gunler: kayit.gunler, eski: false };
+  try {
+    const gunler = await json(API + "vakitler/" + ilceId);
+    localStorage.setItem(k, JSON.stringify({ indirme: Date.now(), gunler }));
+    return { gunler, eski: false };
+  } catch (e) {
+    if (kayit) return { gunler: kayit.gunler, eski: true };
+    throw e;
+  }
+}
+
+async function sehirListesi() {
+  try {
+    const x = await json(API + "sehirler/" + ULKE);
+    localStorage.setItem("sehirler", JSON.stringify(x));
+    return x;
+  } catch (e) {
+    return oku("sehirler") || [];
+  }
+}
+
+async function selIlDoldur() {
+  const s = await sehirListesi();
+  $("sehir").innerHTML = '<option value="">İl seçin</option>' +
+    s.map(x => `<option value="${alan(x,"SehirID","sehirID")}">${alan(x,"SehirAdi","sehirAdi")}</option>`).join("");
+}
+
+function seciciDoldur(secili) {
+  $("secici").innerHTML = konumlar.map(k =>
+    `<option value="${k.ilceId}">${k.konum}</option>`).join("");
+  if (secili && konumlar.some(k => k.ilceId === secili)) $("secici").value = secili;
+}
+
+function aktifKonum() {
+  const id = $("secici").value;
+  return konumlar.find(k => k.ilceId === id) || null;
+}
+
+function sonrakiVakit(satir) {
+  const now = new Date();
+  for (const [a, ad] of VAKITLER) {
+    const [h, m] = satir[a].split(":").map(Number);
+    const t = new Date(); t.setHours(h, m, 0, 0);
+    if (t > now) return { ad, t };
+  }
+  return null;
+}
+
+function ciz() {
+  const liste = $("liste");
+  liste.innerHTML = "";
+  if (!gunlerSon) { $("sonraki").textContent = ""; return; }
+
+  const b = bugun();
+  const satir = gunlerSon.find(g => +gunTarihi(g) === +b);
+  if (!satir) {
+    $("sonraki").textContent = "Bugünün vakti listede yok, yenileyin.";
+  } else {
+    const s = sonrakiVakit(satir);
+    $("sonraki").textContent = s
+      ? `Sıradaki vakit: ${s.ad} (${s.t.toTimeString().slice(0,5)})`
+      : "Bugünün vakitleri geçti.";
+  }
+
+  for (const g of gunlerSon) {
+    const t = gunTarihi(g);
+    if (t < b) continue;
+    const bu = +t === +b;
+    const div = document.createElement("div");
+    div.className = "kart" + (bu ? " vurgu" : "");
+    div.innerHTML =
+      `<div class="baslik">${bu ? "Bugün · " : ""}${alan(g,"MiladiTarihKisa","Miladi")}</div>` +
+      VAKITLER.map(([a, ad]) => `<div class="satir"><span>${ad}</span><b>${g[a]}</b></div>`).join("");
+    liste.appendChild(div);
+  }
+}
+
+// Seçili konumun vakitlerini yükle
+async function yukleAktif(zorla) {
+  const k = aktifKonum();
+  if (!k) {
+    gunlerSon = null;
+    ciz();
+    durum(konumlar.length ? "" : "Henüz konum eklenmedi. \"+ Konum ekle\" ile başlayın.");
+    $("ayarlar").hidden = konumlar.length > 0;
+    return;
+  }
+  localStorage.setItem(AKTIF_KEY, k.ilceId);
+  durum("Yükleniyor...");
+  try {
+    const { gunler, eski } = await vakitGetir(k.ilceId, zorla);
+    gunlerSon = gunler;
+    ciz();
+    durum(eski ? "Çevrimdışı: son kaydedilen vakitler gösteriliyor." : "");
+  } catch (e) {
+    gunlerSon = null;
+    ciz();
+    durum("Vakitler alınamadı. İnternet bağlantınızı kontrol edin.");
+  }
+}
+
+$("secici").onchange = () => yukleAktif(false);
+
+$("sehir").onchange = async e => {
+  const id = e.target.value;
+  $("ilce").innerHTML = '<option value="">İlçe seçin</option>';
+  if (!id) return;
+  try {
+    const ilceler = await json(API + "ilceler/" + id);
+    $("ilce").innerHTML = '<option value="">İlçe seçin</option>' +
+      ilceler.map(x => `<option value="${alan(x,"IlceID","ilceID")}">${alan(x,"IlceAdi","ilceAdi")}</option>`).join("");
+  } catch (err) {
+    durum("İlçeler yüklenemedi.");
+  }
+};
+
+$("ekle").onclick = async () => {
+  $("ayarlar").hidden = !$("ayarlar").hidden;
+  if (!$("ayarlar").hidden && $("sehir").options.length <= 1) await selIlDoldur();
+};
+
+$("vazgec").onclick = () => { $("ayarlar").hidden = true; };
+
+$("kaydet").onclick = async () => {
+  const ilce = $("ilce");
+  if (!ilce.value) return;
+  const konum = `${$("sehir").selectedOptions[0].text} / ${ilce.selectedOptions[0].text}`;
+  if (!konumlar.some(k => k.ilceId === ilce.value)) {
+    konumlar.push({ ilceId: ilce.value, konum });
+    konumlariKaydet();
+  }
+  $("ayarlar").hidden = true;
+  seciciDoldur(ilce.value);
+  await yukleAktif(false);   // süresi dolmamışsa internete çıkmaz
+};
+
+$("sil").onclick = () => {
+  const k = aktifKonum();
+  if (!k) return;
+  if (!confirm(`"${k.konum}" konumu silinsin mi?`)) return;
+  konumlar = konumlar.filter(x => x.ilceId !== k.ilceId);
+  konumlariKaydet();
+  localStorage.removeItem("vakit_" + k.ilceId);
+  seciciDoldur();
+  yukleAktif(false);
+};
+
+$("yenile").onclick = () => yukleAktif(true);
+
+$("surum").textContent = `Sürüm ${VERSION} (build ${BUILD})`;
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+
+setInterval(ciz, 30000);
+seciciDoldur(localStorage.getItem(AKTIF_KEY));
+yukleAktif(false);
+</script>
+</body>
+</html>
