@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0 (build 6) - 2026-12-03
+- Sıradaki vakit geri sayımı (örn. "Öğle vaktine 1 sa 12 dk kaldı"), saniyede bir güncellenir.
+- Geçen vakitler soluk, sıradaki vakit yeşil gösterilir.
+- Koyu tema. Ayarlardan Sistem, Açık veya Koyu seçilebilir.
+- Yazı boyutu ayarı: Normal, Büyük, Çok büyük.
+- Sade görünüm: sadece bugünün vakitleri ve geri sayım.
+- Vakitten önce uyarı (5, 10, 15 veya 30 dakika). Ekranda bildirim ve titreşim.
+- Vakit girişi bildirimi: ekranda bildirim ve titreşim. Ses yok.
+- Titreşim açma/kapama ve bildirim testi.
+
 ## 1.1.3 (build 5) - 2026-12-03
 - İkon, namaz silüeti yerine Kabe silüetiyle değiştirildi.
 

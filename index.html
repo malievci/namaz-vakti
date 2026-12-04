@@ -7,39 +7,65 @@
 <title>Namaz Vakitleri</title>
 <link rel="manifest" href="manifest.json">
 <style>
-:root{--g:#1b5e20;--bg:#f4f7f4;--c:#fff;--t:#222}
+[hidden]{display:none!important}
+:root{--bg:#f4f7f4;--c:#fff;--t:#222;--g:#1b5e20;--mut:#777;--line:#eee}
+body.koyu{--bg:#121512;--c:#1e241f;--t:#e6ece6;--g:#66bb6a;--mut:#9aa39a;--line:#2c332d}
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--t)}
 header{background:var(--g);color:#fff;padding:16px;text-align:center}
-header h1{margin:0 0 10px;font-size:22px}
-#secici{width:100%;padding:10px;font-size:15px;border-radius:8px;border:0}
+body.koyu header{background:#0d3b12}
+.ust{display:flex;align-items:center;justify-content:space-between}
+.ust h1{margin:0;font-size:22px;flex:1}
+#secici{width:100%;padding:10px;font-size:15px;border-radius:8px;border:0;margin-top:10px}
 main{padding:16px;max-width:520px;margin:auto}
-.kart{background:var(--c);border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px #0002}
+.kart{background:var(--c);color:var(--t);border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px #0002}
 .vurgu{border:2px solid var(--g)}
 button{background:var(--g);color:#fff;border:0;border-radius:8px;padding:10px 14px;font-size:15px;margin:4px 4px 4px 0;cursor:pointer}
 button.ikincil{background:#e0e0e0;color:#222}
 button.tehlike{background:#b00020}
-select{width:100%;padding:10px;font-size:15px;margin:6px 0;border-radius:8px;border:1px solid #ccc}
-.satir{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #eee}
+body.koyu button{background:#2e7d32}
+body.koyu button.ikincil{background:#333b34;color:#e6ece6}
+body.koyu button.tehlike{background:#b00020}
+.ikon{background:transparent;padding:4px 8px;font-size:22px;margin:0}
+body.koyu .ikon{background:transparent}
+select{width:100%;padding:10px;font-size:15px;margin:6px 0;border-radius:8px;border:1px solid #ccc;background:var(--c);color:var(--t)}
+label{display:block;margin:8px 0}
+.onay{display:flex;align-items:center;gap:8px}
+.satir{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)}
 .satir:last-child{border-bottom:0}
+.satir.gecmis{opacity:.45}
+.satir.aktif{color:var(--g);font-weight:bold}
 .baslik{font-weight:bold;color:var(--g);margin-bottom:6px}
+#sonraki{font-weight:bold;font-size:17px;margin-bottom:10px}
 .durum{color:#b00020;font-size:14px;margin-top:8px;min-height:18px}
-footer{text-align:center;font-size:12px;color:#777;padding:20px}
+footer{text-align:center;font-size:12px;color:var(--mut);padding:20px}
+#bildirim{position:fixed;left:12px;right:12px;top:12px;background:var(--g);color:#fff;padding:14px;border-radius:12px;box-shadow:0 4px 12px #0005;z-index:10;display:flex;justify-content:space-between;align-items:center;gap:10px}
+#bildirim button{background:#fff;color:var(--g);margin:0}
+/* Sade görünüm: sadece bugünün vakitleri ve geri sayım */
+body.sade .butonlar,body.sade #durum,body.sade #ayarlar{display:none}
+body.sade #liste .kart:not(.vurgu){display:none}
+body.sade #sonraki{font-size:26px;text-align:center}
+body.sade .kart.vurgu .baslik{font-size:20px;text-align:center}
+body.sade .kart.vurgu .satir{font-size:18px;padding:10px 0}
 </style>
 </head>
 <body>
 <header>
-  <h1>Namaz Vakitleri</h1>
+  <div class="ust">
+    <h1>Namaz Vakitleri</h1>
+    <button id="ayarBtn" class="ikon" title="Ayarlar">⚙</button>
+  </div>
   <select id="secici"></select>
 </header>
 
 <main>
-  <div class="kart">
-    <div id="sonraki" style="font-weight:bold;font-size:17px;margin-bottom:10px"></div>
-    <button id="ekle" class="ikincil">+ Konum ekle</button>
-    <button id="yenile" class="ikincil">Yenile</button>
-    <button id="sil" class="tehlike">Konumu sil</button>
-
+  <div class="kart" id="ozet">
+    <div id="sonraki"></div>
+    <div class="butonlar">
+      <button id="ekle" class="ikincil">+ Konum ekle</button>
+      <button id="yenile" class="ikincil">Yenile</button>
+      <button id="sil" class="tehlike">Konumu sil</button>
+    </div>
     <div id="ayarlar" hidden>
       <select id="sehir"><option value="">İl seçin</option></select>
       <select id="ilce"><option value="">İlçe seçin</option></select>
@@ -49,14 +75,49 @@ footer{text-align:center;font-size:12px;color:#777;padding:20px}
     <div id="durum" class="durum"></div>
   </div>
 
+  <div class="kart" id="ayarPanel" hidden>
+    <div class="baslik">Ayarlar</div>
+    <label>Tema
+      <select id="temaSec">
+        <option value="sistem">Sistem</option>
+        <option value="acik">Açık</option>
+        <option value="koyu">Koyu</option>
+      </select>
+    </label>
+    <label>Yazı boyutu
+      <select id="yaziSec">
+        <option value="1">Normal</option>
+        <option value="2">Büyük</option>
+        <option value="3">Çok büyük</option>
+      </select>
+    </label>
+    <label>Vakitten önce uyarı
+      <select id="onceSec">
+        <option value="0">Kapalı</option>
+        <option value="5">5 dakika</option>
+        <option value="10">10 dakika</option>
+        <option value="15">15 dakika</option>
+        <option value="30">30 dakika</option>
+      </select>
+    </label>
+    <label class="onay"><input type="checkbox" id="titresimSec"> Titreşim (uyarı ve vakit girişinde)</label>
+    <label class="onay"><input type="checkbox" id="sadeSec"> Sade görünüm</label>
+    <button id="titresimTest" class="ikincil">Bildirimi test et</button>
+  </div>
+
   <div id="liste"></div>
 </main>
+
+<div id="bildirim" hidden>
+  <span id="bildirimMetin"></span>
+  <button id="bildirimKapat">Tamam</button>
+</div>
 
 <footer id="surum"></footer>
 
 <script>
-const VERSION = "1.1.3";
-const BUILD = 5;
+const VERSION = "1.2.0";
+const BUILD = 6;
 const API = "https://ezanvakti.emushaf.net/";
 const ULKE = "2";
 const VAKITLER = [["Imsak","İmsak"],["Gunes","Güneş"],["Ogle","Öğle"],["Ikindi","İkindi"],["Aksam","Akşam"],["Yatsi","Yatsı"]];
@@ -66,6 +127,8 @@ const AKTIF_KEY = "aktif";
 const $ = id => document.getElementById(id);
 const alan = (o, a, b) => o[a] ?? o[b];
 const oku = k => JSON.parse(localStorage.getItem(k) || "null");
+const ayarOku = (k, def) => { const v = localStorage.getItem(k); return v === null ? def : v; };
+const ayarYaz = (k, v) => localStorage.setItem(k, v);
 const durum = m => $("durum").textContent = m;
 
 const gunTarihi = g => {
@@ -74,10 +137,18 @@ const gunTarihi = g => {
 };
 const bugun = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
 const gunEkle = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const dateKey = d => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 
-// Kayıtlı konumlar: [{ilceId, konum}]
+// Bugünün bir vaktinin Date değeri
+function vakitTarihi(g, a) {
+  const [h, m] = g[a].split(":").map(Number);
+  const t = bugun(); t.setHours(h, m, 0, 0);
+  return t;
+}
+
 let konumlar = oku(KONUM_KEY) || [];
 let gunlerSon = null;
+let sonDakika = "", sonGun = "", bildirimTimer = null;
 
 // Eski tek-konum kaydını yeni listeye taşı
 (function gecis() {
@@ -93,6 +164,27 @@ function konumlariKaydet() {
   localStorage.setItem(KONUM_KEY, JSON.stringify(konumlar));
 }
 
+// ---------- Tema, yazı boyutu, sade görünüm ----------
+function temaUygula() {
+  const t = ayarOku("tema", "sistem");
+  const koyu = t === "koyu" || (t === "sistem" && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.body.classList.toggle("koyu", koyu);
+}
+function yaziUygula() {
+  document.body.style.zoom = { "1": "1", "2": "1.2", "3": "1.4" }[ayarOku("yazi", "1")] || "1";
+}
+function sadeUygula() {
+  document.body.classList.toggle("sade", ayarOku("sade", "0") === "1");
+}
+function ayarPaneliDoldur() {
+  $("temaSec").value = ayarOku("tema", "sistem");
+  $("yaziSec").value = ayarOku("yazi", "1");
+  $("onceSec").value = ayarOku("onceUyari", "10");
+  $("titresimSec").checked = ayarOku("titresim", "1") === "1";
+  $("sadeSec").checked = ayarOku("sade", "0") === "1";
+}
+
+// ---------- Vakit verisi ----------
 // Önbellek taze mi? Bugün listede olmalı ve son veri en az 7 gün ileriyi kapsamalı.
 function taze(gunler) {
   if (!gunler?.length) return false;
@@ -149,14 +241,21 @@ function aktifKonum() {
   return konumlar.find(k => k.ilceId === id) || null;
 }
 
-function sonrakiVakit(satir) {
-  const now = new Date();
+// ---------- Sıradaki vakit, geri sayım, listeleme ----------
+function sonrakiBilgi(satir, now = new Date()) {
   for (const [a, ad] of VAKITLER) {
-    const [h, m] = satir[a].split(":").map(Number);
-    const t = new Date(); t.setHours(h, m, 0, 0);
-    if (t > now) return { ad, t };
+    const t = vakitTarihi(satir, a);
+    if (t > now) return { a, ad, t };
   }
   return null;
+}
+
+function geriSayim(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sn = s % 60;
+  if (h > 0) return `${h} sa ${m} dk`;
+  if (m > 0) return `${m} dk ${sn} sn`;
+  return `${sn} sn`;
 }
 
 function ciz() {
@@ -164,16 +263,10 @@ function ciz() {
   liste.innerHTML = "";
   if (!gunlerSon) { $("sonraki").textContent = ""; return; }
 
+  const now = new Date();
   const b = bugun();
-  const satir = gunlerSon.find(g => +gunTarihi(g) === +b);
-  if (!satir) {
-    $("sonraki").textContent = "Bugünün vakti listede yok, yenileyin.";
-  } else {
-    const s = sonrakiVakit(satir);
-    $("sonraki").textContent = s
-      ? `Sıradaki vakit: ${s.ad} (${s.t.toTimeString().slice(0,5)})`
-      : "Bugünün vakitleri geçti.";
-  }
+  const bugunSatir = gunlerSon.find(g => +gunTarihi(g) === +b);
+  const s = bugunSatir ? sonrakiBilgi(bugunSatir, now) : null;
 
   for (const g of gunlerSon) {
     const t = gunTarihi(g);
@@ -181,14 +274,85 @@ function ciz() {
     const bu = +t === +b;
     const div = document.createElement("div");
     div.className = "kart" + (bu ? " vurgu" : "");
-    div.innerHTML =
-      `<div class="baslik">${bu ? "Bugün · " : ""}${alan(g,"MiladiTarihKisa","Miladi")}</div>` +
-      VAKITLER.map(([a, ad]) => `<div class="satir"><span>${ad}</span><b>${g[a]}</b></div>`).join("");
+    const satirlar = VAKITLER.map(([a, ad]) => {
+      let cls = "satir";
+      if (bu) {
+        if (vakitTarihi(g, a) < now) cls += " gecmis";
+        else if (s && s.a === a) cls += " aktif";
+      }
+      return `<div class="${cls}"><span>${ad}</span><b>${g[a]}</b></div>`;
+    }).join("");
+    div.innerHTML = `<div class="baslik">${bu ? "Bugün · " : ""}${alan(g,"MiladiTarihKisa","Miladi")}</div>` + satirlar;
     liste.appendChild(div);
   }
 }
 
-// Seçili konumun vakitlerini yükle
+// Her saniye: geri sayım, bildirim kontrolü, dakika değişince liste vurgusu
+function tick() {
+  if (!gunlerSon) return;
+  const now = new Date();
+  const gk = dateKey(now);
+  if (sonGun && gk !== sonGun) { sonGun = gk; yukleAktif(false); return; }
+  sonGun = gk;
+
+  const satir = gunlerSon.find(g => +gunTarihi(g) === +bugun());
+  if (!satir) {
+    $("sonraki").textContent = "Bugünün vakti listede yok, yenileyin.";
+    return;
+  }
+  const s = sonrakiBilgi(satir, now);
+  $("sonraki").textContent = s
+    ? `${s.ad} vaktine ${geriSayim(s.t - now)} kaldı`
+    : "Bugünün vakitleri geçti.";
+
+  bildirimKontrol(satir, now);
+
+  const dk = now.getHours() + ":" + now.getMinutes();
+  if (dk !== sonDakika) { sonDakika = dk; ciz(); }
+}
+
+// ---------- Uyarı ve vakit girişi bildirimi (ekran + titreşim) ----------
+function bildir(metin, uzun) {
+  $("bildirimMetin").textContent = metin;
+  $("bildirim").hidden = false;
+  clearTimeout(bildirimTimer);
+  bildirimTimer = setTimeout(() => $("bildirim").hidden = true, 30000);
+  if (ayarOku("titresim", "1") === "1" && navigator.vibrate) {
+    navigator.vibrate(uzun ? [500, 250, 500, 250, 500] : [300]);
+  }
+}
+
+function bildirimKontrol(satir, now) {
+  const onceDk = +ayarOku("onceUyari", "10");
+  const gk = dateKey(now);
+  let kayit = oku("bildirildi") || {};
+  // Sadece bugünün kayıtlarını tut
+  kayit = Object.fromEntries(Object.entries(kayit).filter(([k]) => k.startsWith(gk + "|")));
+  let degisti = false;
+
+  for (const [a, ad] of VAKITLER) {
+    if (a === "Gunes") continue; // Güneş namaz vakti değil
+    const t = vakitTarihi(satir, a);
+
+    if (onceDk > 0) {
+      const u = new Date(t.getTime() - onceDk * 60000);
+      const k = `${gk}|${a}|u`;
+      if (!kayit[k] && now >= u && now < t) {
+        kayit[k] = 1; degisti = true;
+        bildir(`${ad} vaktine ${onceDk} dakika kaldı`, false);
+      }
+    }
+
+    const kv = `${gk}|${a}|v`;
+    if (!kayit[kv] && now >= t && now - t < 120000) {
+      kayit[kv] = 1; degisti = true;
+      bildir(`${ad} vakti girdi`, true);
+    }
+  }
+  if (degisti) localStorage.setItem("bildirildi", JSON.stringify(kayit));
+}
+
+// ---------- Konum yükleme ve olaylar ----------
 async function yukleAktif(zorla) {
   const k = aktifKonum();
   if (!k) {
@@ -244,7 +408,7 @@ $("kaydet").onclick = async () => {
   }
   $("ayarlar").hidden = true;
   seciciDoldur(ilce.value);
-  await yukleAktif(false);   // süresi dolmamışsa internete çıkmaz
+  await yukleAktif(false);
 };
 
 $("sil").onclick = () => {
@@ -260,13 +424,28 @@ $("sil").onclick = () => {
 
 $("yenile").onclick = () => yukleAktif(true);
 
+$("ayarBtn").onclick = () => { $("ayarPanel").hidden = !$("ayarPanel").hidden; };
+$("temaSec").onchange = e => { ayarYaz("tema", e.target.value); temaUygula(); };
+$("yaziSec").onchange = e => { ayarYaz("yazi", e.target.value); yaziUygula(); };
+$("onceSec").onchange = e => ayarYaz("onceUyari", e.target.value);
+$("titresimSec").onchange = e => ayarYaz("titresim", e.target.checked ? "1" : "0");
+$("sadeSec").onchange = e => { ayarYaz("sade", e.target.checked ? "1" : "0"); sadeUygula(); };
+$("titresimTest").onclick = () => bildir("Test: bildirim ve titreşim çalışıyor", true);
+$("bildirimKapat").onclick = () => { $("bildirim").hidden = true; };
+
 $("surum").textContent = `Sürüm ${VERSION} (build ${BUILD})`;
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 
-setInterval(ciz, 30000);
+temaUygula();
+yaziUygula();
+sadeUygula();
+ayarPaneliDoldur();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", temaUygula);
+
 seciciDoldur(localStorage.getItem(AKTIF_KEY));
 yukleAktif(false);
+setInterval(tick, 1000);
 </script>
 </body>
 </html>

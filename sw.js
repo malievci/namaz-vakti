@@ -1,5 +1,5 @@
-// Sürüm: 1.1.3 — index.html'deki VERSION ile aynı tutulmalı
-const CACHE = "namaz-1.1.3";
+// Sürüm: 1.2.0 — index.html'deki VERSION ile aynı tutulmalı
+const CACHE = "namaz-1.2.0";
 const SHELL = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", e => {
